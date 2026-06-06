@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Můj Disciplínní Progress Tracker - Ostrá Verze</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #0b0b0c; color: #f5f5f7; margin: 0; padding: 20px;
+            display: flex; flex-direction: column; align-items: center;
+        }
+        .container {
+            max-width: 600px; width: 100%; background: #161617; padding: 25px;
+            border-radius: 18px; box-shadow: 0 4px 30px rgba(0,0,0,0.5); box-sizing: border-box;
+            border: 1px solid #2a2a2c;
+        }
+        h1 { text-align: center; font-size: 24px; margin-bottom: 5px; color: #ffffff; }
+        .subtitle { text-align: center; color: #86868b; margin-bottom: 20px; font-size: 14px; }
+
+        /* Tamagoči Sekce */
+        .tamagotchi-section {
+            background: #1c1c1e; padding: 20px; border-radius: 12px; margin-bottom: 25px; text-align: center;
+            border: 1px solid #2c2c2e; width: 100%; box-sizing: border-box;
+        }
+        .pet-avatar {
+            font-size: 80px; margin: 10px 0; transition: transform 0.3s ease;
+            display: inline-block;
+        }
+        .pet-avatar:hover { transform: scale(1.1); }
+        .status-bar-label { font-size: 12px; text-transform: uppercase; color: #a1a1a6; margin-bottom: 4px; font-weight: bold; }
+        
+        /* HP Bar a EXP Bar */
+        .bar-container { width: 100%; height: 12px; background-color: #3a3a3c; border-radius: 6px; overflow: hidden; margin-bottom: 12px; }
+        .hp-fill { height: 100%; width: 100%; background-color: #30d158; transition: width 0.5s ease; }
+        .xp-fill { height: 100%; width: 0%; background-color: #0a84ff; transition: width 0.5s ease; }
+
+        .sliders-section { background: #1c1c1e; padding: 20px; border-radius: 12px; border: 1px solid #2c2c2e; margin-bottom: 20px; }
+        .slider-group { display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px; }
+        .slider-label { width: 110px; font-weight: 600; color: #e5e5ea; }
+        .slider-input { flex-grow: 1; margin: 0 15px; cursor: pointer; }
+        .slider-value { width: 25px; text-align: right; font-weight: 700; color: #0a84ff; }
+
+        .feedback-message { text-align: center; font-weight: bold; font-size: 16px; margin: 15px 0; min-height: 24px; }
+        .time-lock-notice { text-align: center; color: #ff453a; font-size: 13px; font-weight: 600; margin-top: 8px; }
+
+        button {
+            width: 100%; background-color: #0a84ff; color: white; border: none;
+            padding: 12px; border-radius: 10px; font-size: 16px; font-weight: 600;
+            cursor: pointer; margin-top: 10px; transition: background-color 0.2s;
+        }
+        button:hover { background-color: #007aff; }
+        button:disabled { background-color: #3a3a3c; color: #86868b; cursor: not-allowed; }
+        .btn-danger { background-color: #ff453a; color: white; width: auto; padding: 8px 16px; font-size: 14px; border-radius: 10px; margin-top: 0; }
+        .btn-danger:hover { background-color: #ff3b30; }
+        
+        .controls { display: flex; gap: 10px; margin-top: 20px; justify-content: center; }
+        .btn-secondary { background-color: #2c2c2e; color: #e5e5ea; padding: 8px 16px; font-size: 14px; width: auto; border: 1px solid #3a3a3c; }
+        
+        .chart-container { position: relative; margin-top: 20px; width: 100%; }
+        .stats { text-align: center; margin-top: 15px; font-weight: 500; color: #86868b; }
+    </style>
+</head>
+<body>
+
+<div class="container" style="text-align: center;">
+    <h1>🔥 Disciplínní Tamagoči</h1>
+    <div class="subtitle">Vybuduj nejlepší verzi sebe sama</div>
+    
+    <!-- Tamagoči Životní Panel -->
+    <div class="tamagotchi-section" id="petCard">
+        <div style="display: flex; justify-content: space-between; width: 100%; font-size: 14px; font-weight: bold; color: #ff9f0a;">
+            <span id="streakDisplay">🔥 Streak: 0 dní</span>
+            <span id="levelDisplay">🏆 Level 1</span>
+        </div>
+
+        <div class="pet-avatar" id="petAvatar">🐱</div>
+        <div id="petStatusText" style="font-weight: bold; margin-bottom: 15px; font-size: 15px; color: #30d158;">Tvoje kočka je sytá a spokojená!</div>
+
+        <div class="status-bar-label" style="text-align: left; color: #ff453a;">❤️ Zdraví mazlíčka (HP)</div>
+        <div class="bar-container">
+            <div class="hp-fill" id="hpBar"></div>
+        </div>
+
+        <div class="status-bar-label" style="text-align: left; color: #0a84ff;">✨ Tvoje XP do dalšího levelu</div>
+        <div class="bar-container">
+            <div class="xp-fill" id="xpBar"></div>
+        </div>
+    </div>
+    
+    <!-- Hlavní rozhraní -->
+    <div style="text-align: left;" id="appInterface">
+        <div class="sliders-section">
+            <h3 style="margin-top: 0; margin-bottom: 15px; font-size: 16px; color: #ffffff;">Nakrm svého mazlíčka dnešní produktivitou:</h3>
+            
+            <div class="slider-group"><span class="slider-label">Síla</span><input type="range" min="0" max="10" value="5" class="slider-input" id="slide_sila" oninput="updateSliderValue('sila')"><span class="slider-value" id="val_sila">5</span></div>
+            <div class="slider-group"><span class="slider-label">Spiritualita</span><input type="range" min="0" max="10" value="5" class="slider-input" id="slide_spiritualita" oninput="updateSliderValue('spiritualita')"><span class="slider-value" id="val_spiritualita">5</span></div>
+            <div class="slider-group"><span class="slider-label">Vztah</span><input type="range" min="0" max="10" value="5" class="slider-input" id="slide_vztah" oninput="updateSliderValue('vztah')"><span class="slider-value" id="val_vztah">5</span></div>
+            <div class="slider-group"><span class="slider-label">Nutrition</span><input type="range" min="0" max="10" value="5" class="slider-input" id="slide_nutrition" oninput="updateSliderValue('nutrition')"><span class="slider-value" id="val_nutrition">5</span></div>
+            <div class="slider-group"><span class="slider-label">Learning</span><input type="range" min="0" max="10" value="5" class="slider-input" id="slide_learning" oninput="updateSliderValue('learning')"><span class="slider-value" id="val_learning">5</span></div>
+            <div class="slider-group"><span class="slider-label">Career</span><input type="range" min="0" max="10" value="5" class="slider-input" id="slide_career" oninput="updateSliderValue('career')"><span class="slider-value" id="val_career">5</span></div>
+
+            <button id="saveBtn" onclick="saveTodayData()">🥩 Nakrmit & Uložit den</button>
+            <div id="timeNotice" class="time-lock-notice"></div>
+        </div>
+
+        <div class="feedback-message" id="feedbackMsg"></div>
+
+        <div class="controls">
+            <button class="btn-secondary" onclick="showDataset('today')">Zobrazit Dnešek</button>
+            <button class="btn-secondary" onclick="showDataset('average')">Zobrazit Průměr</button>
+            <button class="btn-danger" onclick="resetHistory()">Resetovat hru</button>
+        </div>
+
+        <div class="chart-container">
+            <canvas id="radarChart"></canvas>
+        </div>
+        <div class="stats" id="currentView">Zobrazeno: Úvodní přehled</div>
+    </div>
+</div>
+
+<script>
+    let history = JSON.parse(localStorage.getItem('progressHistory')) || [];
+    let streak = parseInt(localStorage.getItem('progressStreak')) || 0;
+    let petHP = parseInt(localStorage.getItem('tamagotchiHP'));
+    if (isNaN(petHP)) petHP = 100;
+    let lastSaveDate = localStorage.getItem('lastSaveDate') || ""; 
+
+    let lastInput = [5, 5, 5, 5, 5, 5];
+
+    // Graf
+    const ctx = document.getElementById('radarChart').getContext('2d');
+    let radarChart = new Chart(ctx, {
+        type: 'radar',
+        data: {
+            labels: ['Síla', 'Spiritualita', 'Vztah', 'Nutrition', 'Learning', 'Career'],
+            datasets: [{
+                label: 'Hodnoty', data: [5, 5, 5, 5, 5, 5],
+                backgroundColor: 'rgba(10, 132, 255, 0.15)', borderColor: 'rgba(10, 132, 255, 1)',
+                borderWidth: 2, pointBackgroundColor: 'rgba(10, 132, 255, 1)', pointRadius: 4
+            }]
+        },
+        options: {
+            scales: {
+                r: {
+                    grid: { color: '#2c2c2e' }, angleLines: { color: '#2c2c2e' },
+                    pointLabels: { color: '#e5e5ea', font: { size: 12 } },
+                    suggestedMin: 0, suggestedMax: 10, ticks: { stepSize: 2, display: false }
+                }
+            },
+            plugins: { legend: { labels: { color: '#ffffff' } } }
+        }
+    });
+
+    // Kontrola pravidel a času při startu
+    checkRulesAndLocks();
+    updateUI();
+
+    function updateSliderValue(id) {
+        document.getElementById(`val_${id}`).innerText = document.getElementById(`slide_${id}`).value;
+    }
+
+    function checkRulesAndLocks() {
+        const now = new Date();
+        const currentHour = now.getHours();
+        const todayStr = now.toISOString().split('T')[0];
+
+        // 1. SKUTEČNÁ AUTOMATICKÁ KONTROLA HLADOVĚNÍ
+        if (lastSaveDate) {
+            const lastDate = new Date(lastSaveDate);
+            const diffTime = Math.abs(now - lastDate);
+            const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+
+            // Pokud uplynul více než jeden den a dnes ještě nebylo uloženo
+            if (diffDays > 1 && lastSaveDate !== todayStr) {
+                streak = 0;
+                localStorage.setItem('progressStreak', 0);
+                history = []; // Reseteování levelů
+                localStorage.setItem('progressHistory', JSON.stringify(history));
+
+                // Ubyde 35 HP za každý den promeškaného krmení
+                petHP = Math.max(0, petHP - (35 * (diffDays - 1)));
+                localStorage.setItem('tamagotchiHP', petHP);
+                
+                // Aktualizace data, aby klesání neprobíhalo při každém refreshnutí stránky
+                localStorage.setItem('lastSaveDate', todayStr);
+                
+                document.getElementById('feedbackMsg').innerText = `💀 Vynechal jsi den! Streak zresetován a mazlíček hladověl!`;
+                document.getElementById('feedbackMsg').style.color = "#ff453a";
+            }
+        }
+
+        // 2. ČASOVÝ ZÁMEK (Otevřeno 20:00 - 21:00)
+        const saveBtn = document.getElementById('saveBtn');
+        const timeNotice = document.getElementById('timeNotice');
+
+        if (lastSaveDate === todayStr) {
+            saveBtn.disabled = true;
+            timeNotice.innerText = "Dnes už máš odhlasováno a splněno. Přijď zítra večer!";
+            timeNotice.style.color = "#30d158";
+        } else if (currentHour >= 20 && currentHour < 21) {
+            saveBtn.disabled = false;
+            timeNotice.innerText = "Otevřeno! Můžeš zapsat svůj den a nakrmit mazlíčka.";
+            timeNotice.style.color = "#30d158";
+        } else {
+            saveBtn.disabled = true;
+            timeNotice.innerText = "Zámek aktivní. Hlasování a krmení se otevírá pouze mezi 20:00 a 21:00.";
+            timeNotice.style.color = "#ff453a";
+        }
+    }
+
+    function updateUI() {
+        document.getElementById('streakDisplay').innerText = `🔥 Streak: ${streak} dní`;
+        calculateRPG();
+        updatePetVisuals();
+    }
+
+    function saveTodayData() {
+        if (petHP <= 0) {
+            alert("Tvoje zvířátko bohužel zemřelo hlady. Musíš hru kompletně resetovat.");
+            return;
+        }
+
+        const parsedData = [
+            parseInt(document.getElementById('slide_sila').value),
+            parseInt(document.getElementById('slide_spiritualita').value),
+            parseInt(document.getElementById('slide_vztah').value),
+            parseInt(document.getElementById('slide_nutrition').value),
+            parseInt(document.getElementById('slide_learning').value),
+            parseInt(document.getElementById('slide_career').value)
+        ];
+
+        petHP = Math.min(100, petHP + 25);
+        localStorage.setItem('tamagotchiHP', petHP);
+
+        lastInput = parsedData;
+        history.push(parsedData);
+        localStorage.setItem('progressHistory', JSON.stringify(history));
+
+        streak++;
+        localStorage.setItem('progressStreak', streak);
+
+        const todayStr = new Date().toISOString().split('T')[0];
+        localStorage.setItem('lastSaveDate', todayStr);
+
+        const skills = ['sila', 'spiritualita', 'vztah', 'nutrition', 'learning', 'career'];
+        skills.forEach(skill => { document.getElementById(`slide_${skill}`).value = 5; updateSliderValue(skill); });
+
+        document.getElementById('feedbackMsg').innerText = `🥩 Úspěšně uloženo! Zvíře vrní spokojeností.`;
+        document.getElementById('feedbackMsg').style.color = "#30d158";
+
+        updateUI();
+        checkRulesAndLocks();
+        showDataset('today');
+    }
+
+    function calculateRPG() {
+        let totalXP = 0;
+        history.forEach(day => { totalXP += day.reduce((a, b) => a + b, 0); });
+
+        let currentLevel = Math.floor(totalXP / 100) + 1;
+        let xpInCurrentLevel = totalXP % 100;
+
+        const oldLevel = parseInt(document.getElementById('levelDisplay').innerText.replace('🏆 Level ', '')) || 1;
+        if (currentLevel > oldLevel && history.length > 0) {
+            confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 } });
+        }
+
+        document.getElementById('levelDisplay').innerText = `🏆 Level ${currentLevel}`;
+        document.getElementById('xpBar').style.width = `${xpInCurrentLevel}%`;
+    }
+
+    function updatePetVisuals() {
+        const avatar = document.getElementById('petAvatar');
+        const statusText = document.getElementById('petStatusText');
+        const hpFill = document.getElementById('hpBar');
+
+        hpFill.style.width = `${petHP}%`;
+        if (petHP > 60) hpFill.style.backgroundColor = "#30d158";
+        else if (petHP > 25) hpFill.style.backgroundColor = "#ff9f0a";
+        else hpFill.style.backgroundColor = "#ff453a";
+
+        if (petHP <= 0) {
+            avatar.innerText = "🪦";
+            statusText.innerText = "Konec. Zvířátko zemřelo hlady kvůli nedostatku tvé disciplíny.";
+            statusText.style.color = "#ff453a";
+            return;
+        }
+
+        if (petHP === 100) {
+            avatar.innerText = "🦁";
+            statusText.innerText = "Tvoje zvíře je na absolutním vrcholu sil, je to mocná šelma!";
+            statusText.style.color = "#30d158";
+        } else if (petHP > 65) {
+            avatar.innerText = "🐱";
+            statusText.innerText = "Kočka je sytá, zdravá a v pořádku.";
+            statusText.style.color = "#30d158";
+        } else if (petHP > 30) {
+            avatar.innerText = "😿";
+            statusText.innerText = "⚠️ Pozor! Vynechal jsi den. Kočka extrémně hubne a mňouká hlady!";
+            statusText.style.color = "#ff9f0a";
+        } else {
+            avatar.innerText = "🐭";
+            statusText.innerText = "🚨 KRITICKÝ STAV! Zvíře vyhublo na myš a bojuje o život! Okamžitě ho nakrm!";
+            statusText.style.color = "#ff453a";
+        }
+    }
+
+    function showDataset(type) {
+        if (type === 'today') {
+            radarChart.data.datasets[0].data = lastInput;
+            radarChart.data.datasets[0].label = 'Dnešní výkon';
+            document.getElementById('currentView').innerText = 'Zobrazeno: Poslední den';
+        } else if (type === 'average') {
+            if (history.length === 0) { radarChart.data.datasets[0].data = [0,0,0,0,0,0]; radarChart.update(); return; }
+            let averages = [0, 0, 0, 0, 0, 0];
+            for (let i = 0; i < 6; i++) {
+                let sum = 0;
+                for (let j = 0; j < history.length; j++) { sum += history[j][i]; }
+                averages[i] = Number((sum / history.length).toFixed(1)); 
+            }
+            radarChart.data.datasets[0].data = averages;
+            radarChart.data.datasets[0].label = 'Dlouhodobý průměr';
+            document.getElementById('currentView').innerText = 'Zobrazeno: Celkový průměr';
+        }
+        radarChart.update();
+    }
+
+    function resetHistory() {
+        if (confirm('Opravdu chceš resetovat celou hru a začít s novým mazlíčkem od nuly?')) {
+            localStorage.clear();
+            history = []; streak = 0; petHP = 100; lastSaveDate = "";
+            lastInput = [5, 5, 5, 5, 5, 5];
+            radarChart.data.datasets[0].data = lastInput;
+            radarChart.update();
+            updateUI();
+            checkRulesAndLocks();
+            document.getElementById('currentView').innerText = 'Hra kompletně zresetována.';
+        }
+    }
+</script>
+
+</body>
+</html>
